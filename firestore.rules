@@ -1,0 +1,33 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Allow anyone to read if they're authenticated
+    match /{document=**} {
+      allow read: if request.auth != null;
+    }
+
+    // Users collection - users can only modify their own profile
+    match /users/{userId} {
+      allow read, write: if request.auth != null && request.auth.uid == userId;
+      
+      // Subcollection: Family members
+      match /familyMembers/{memberId} {
+        allow read, write: if request.auth != null && request.auth.uid == userId;
+      }
+    }
+
+    // Contacts collection - users can manage their own contacts
+    match /contacts/{contactId} {
+      allow create: if request.auth != null && request.auth.uid == request.resource.data.userId;
+      allow read: if request.auth != null && request.auth.uid == resource.data.userId;
+      allow update, delete: if request.auth != null && request.auth.uid == resource.data.userId;
+    }
+
+    // Alerts collection - users can log their own alerts
+    match /alerts/{alertId} {
+      allow create: if request.auth != null && request.auth.uid == request.resource.data.userId;
+      allow read: if request.auth != null && (request.auth.uid == resource.data.userId || request.auth.uid in resource.data.contactIds);
+      allow list: if request.auth != null;
+    }
+  }
+}
